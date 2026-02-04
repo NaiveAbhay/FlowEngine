@@ -2,9 +2,12 @@ import Router from "express"
 import { authMiddleware } from "../middleware/authMiddleware";
 import { ZapCreateSchema } from "../types";
 import { prisma ,type Zap ,Prisma} from "@repo/db";
+import { parseGithubData } from "../parser/parser";
 
 
 const router = Router();
+
+
 
 router.post("/",authMiddleware,async (req,res)=>{
     const body = req.body;
@@ -119,9 +122,25 @@ router.get<{ zapId: string }>("/:zapId",authMiddleware,async (req,res)=>{
             zapRuns:true
             
         }
-    })
-    return res.json({zap})
 
+        
+    })
+
+     const zapRuns = zap?.zapRuns;
+     let zapRunMetadata;
+    if(zapRuns){
+        zapRunMetadata = await Promise.all(
+            zapRuns.map(async (element) => {
+                const data = await parseGithubData(element.matadata);
+                return data.comment;
+            })
+        );
+    }
+    
+    
+    return res.json({zap,zapRunMetadata});
 })
+
+
 
 export const zapRouter = router
